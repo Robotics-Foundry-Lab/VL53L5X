@@ -1,0 +1,6 @@
+# List of repositories to use within your workspace
+# See https://github.com/dirk-thomas/vcstool
+#
+# The ROS 2 node (tof_imager_ros) is a git submodule in src/tof_imager_ros, pinned to a tested commit
+# and patched by apply_patches.sh. Its I2C library vl53l5cx_python is installed in the Dockerfile.
+repositories: {}

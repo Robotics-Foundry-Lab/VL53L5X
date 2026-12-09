@@ -1,0 +1,3 @@
+[submodule "src/tof_imager_ros"]
+	path = src/tof_imager_ros
+	url = https://github.com/adityakamath/tof_imager_ros.git

@@ -1,0 +1,11 @@
+# Parameters of the tof_imager_ros node for the VL53L5CX on the Jetson Orin Nano.
+# Loaded by entrypoint.sh (launch argument config_path); edits apply on the next container start.
+/**/tof_imager:
+    ros__parameters:
+        i2c_bus: 7          # /dev/i2c-7 = 40-pin header pins 3 (SDA) / 5 (SCL), bus c250000.i2c
+        i2c_address: 0x29   # default address of the VL53L5CX (8-bit 0x52)
+        resolution: 8       # 4 (4x4) or 8 (8x8)
+        mode: 1             # 1 continuous, 3 autonomous
+        ranging_freq: 15    # Hz, max 15 at 8x8 and 60 at 4x4
+        timer_period: 0.1   # longest polling period in s (the node polls at least twice per frame)
+        # frame_id is set by the launch argument frame_id (entrypoint.sh: TOF_FRAME_ID)

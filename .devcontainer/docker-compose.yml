@@ -1,0 +1,35 @@
+services:
+  vl53l5cx:
+    build:
+      context: ..                # build context is parent folder
+      dockerfile: .devcontainer/Dockerfile
+      args:
+        WORKSPACE: ${WORKSPACE:-/workspace}
+    container_name: vl53l5cx
+    user: ros
+    group_add:
+      - "116" # gid of the host group i2c, owner of /dev/i2c-* (getent group i2c)
+    network_mode: host
+    privileged: true
+    ipc: host
+    init: true # forwards docker stop to ros2 launch (bash as PID 1 ignores SIGTERM)
+    devices:
+      - "/dev/i2c-7:/dev/i2c-7" # VL53L5CX on the 40-pin header (pins 3/5)
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    environment:
+      TOF_FRAME_ID: ${TOF_FRAME_ID:-tof_frame}
+      DISPLAY: ${DISPLAY}
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY}
+      XDG_RUNTIME_DIR: ${XDG_RUNTIME_DIR}
+      PULSE_SERVER: ${PULSE_SERVER}
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /mnt/wslg:/mnt/wslg
+      - ../:/workspace:cached 
+    command: bash /workspace/entrypoint.sh
+    restart: on-failure # crash recovery only; boot autostart is handled by the feature_manager
