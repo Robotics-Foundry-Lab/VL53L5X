@@ -8,4 +8,5 @@
         mode: 1             # 1 continuous, 3 autonomous
         ranging_freq: 15    # Hz, max 15 at 8x8 and 60 at 4x4
         timer_period: 0.1   # longest polling period in s (the node polls at least twice per frame)
+        valid_target_status: [5, 9]  # other zones are published as NaN (no target / unreliable)
         # frame_id is set by the launch argument frame_id (entrypoint.sh: TOF_FRAME_ID)

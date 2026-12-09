@@ -1,0 +1,58 @@
+diff --git a/tof_imager_ros/tof_imager_publisher.py b/tof_imager_ros/tof_imager_publisher.py
+index 6764158..ef66deb 100644
+--- a/tof_imager_ros/tof_imager_publisher.py
++++ b/tof_imager_ros/tof_imager_publisher.py
+@@ -59,6 +59,11 @@ class ToFImagerPublisher(Node):
+                 ('mode', 1), # 1 is continuous, 3 is autonomous
+                 ('ranging_freq', 15),
+                 ('timer_period', 0.1),
++                ('i2c_bus', 1),  # /dev/i2c-<n>; 1 on a Raspberry Pi, 7 on the Jetson Orin Nano 40-pin header
++                ('i2c_address', 0x29),  # 7-bit address of the sensor
++                # Zones whose target status is not listed are published as NaN (no target, low signal).
++                # 5 = range valid, 9 = valid with large pulse; ST rates 6 and 9 as 50% valid (UM2884)
++                ('valid_target_status', [5, 9]),
+             ]
+         )
+ 
+@@ -66,6 +71,7 @@ class ToFImagerPublisher(Node):
+         self.mode = self.get_parameter('mode').value
+         self.freq = self.get_parameter('ranging_freq').value
+         self.frame_id = self.get_parameter('frame_id').value
++        self.valid_status = np.array(self.get_parameter('valid_target_status').value, dtype=np.uint8)
+         self.sensor = None
+         self._ranging = False
+         self._rays = None
+@@ -109,6 +115,9 @@ class ToFImagerPublisher(Node):
+ 
+         distance_mm = np.asarray(data.distance_mm[:self.res*self.res], dtype=np.float32).reshape(self.res, self.res)
+         np.maximum(distance_mm, 0, out=distance_mm)
++        # Zones without a valid target carry junk distances (a few mm or 16383 mm): publish them as NaN
++        status = np.asarray(data.target_status[:self.res*self.res], dtype=np.uint8).reshape(self.res, self.res)
++        distance_mm[~np.isin(status, self.valid_status)] = np.nan
+         sx, sy = self._rays
+         buf = np.empty((self.res, self.res, 3), dtype=np.float32)
+         buf[..., 0] = distance_mm*sx
+@@ -145,11 +154,19 @@ class ToFImagerPublisher(Node):
+             self.get_logger().info('Configuration Failure: Invalid resolution')
+             return TransitionCallbackReturn.FAILURE
+ 
+-        # Only distance is published: dropping the other outputs shrinks every frame's I2C read and parse
+-        self.sensor = ToFImager(
+-            disable_ambient_per_spad=True, disable_nb_spads_enabled=True, disable_nb_target_detected=True,
++        # Only distance and its validity are read: dropping the other outputs shrinks every frame's I2C read and parse
++        i2c_bus = self.get_parameter('i2c_bus').value
++        i2c_address = self.get_parameter('i2c_address').value
++        try:
++            self.sensor = ToFImager(bus_id=i2c_bus,
++            disable_ambient_per_spad=True, disable_nb_spads_enabled=True, disable_nb_target_detected=False,
+             disable_signal_per_spad=True, disable_range_sigma_mm=True, disable_reflectance_percent=True,
+-            disable_target_status=True, disable_motion_indicator=True)
++            disable_target_status=False, disable_motion_indicator=True)
++        except OSError as e:
++            self.get_logger().error(f'Configuration Failure: cannot open /dev/i2c-{i2c_bus}: {e}')
++            return TransitionCallbackReturn.FAILURE
++        self.sensor.i2c_address = i2c_address
++        self.get_logger().info(f'Using /dev/i2c-{i2c_bus}, address 0x{i2c_address:02x}')
+         self.sensor.init()
+         self.sensor.set_resolution(self.res*self.res)
+ 

@@ -15,8 +15,8 @@ The node comes from the public repo [adityakamath/tof_imager_ros](https://github
 [Abstract-Horizon/vl53l5cx_python](https://github.com/Abstract-Horizon/vl53l5cx_python), a pure Python
 port of ST's ultra lite driver over `smbus2`, which the Dockerfile installs. Upstream always opens
 `/dev/i2c-1` (Raspberry Pi), so
-[`patches/tof_imager_ros-i2c-bus-param.patch`](patches/tof_imager_ros-i2c-bus-param.patch) adds the
-`i2c_bus` and `i2c_address` parameters. `apply_patches.sh` applies the patch, and `setup.sh` and
+[`patches/tof_imager_ros-jetson.patch`](patches/tof_imager_ros-jetson.patch) adds the
+`i2c_bus` and `i2c_address` parameters and publishes zones without a valid target as NaN. `apply_patches.sh` applies the patch, and `setup.sh` and
 `build.sh` run it.
 
 ## Wiring
@@ -67,6 +67,7 @@ The container needs `/dev/i2c-7` and the host group `i2c` (gid 116, see `group_a
 * `mode`: 1 continuous, 3 autonomous
 * `ranging_freq`: Hz, at most 15 at 8x8 and 60 at 4x4
 * `timer_period`: longest polling period in seconds
+* `valid_target_status` ([5, 9]): zones with another target status (no target, weak or unreliable signal) are published as NaN, which RViz does not draw
 
 The frame is set by the environment variable `TOF_FRAME_ID` (default `tof_frame`). The robot's URDF
 in `transformations` must contain a transform to this frame before the point cloud can be used in TF.
@@ -74,5 +75,8 @@ in `transformations` must contain a transform to this frame before the point clo
 ## Notes
 
 * At startup the node uploads the sensor firmware (~84 kB) over I2C. This takes about 3 s at 400 kHz.
-* Only the distances are read. Upstream turns off the other outputs (ambient, signal, status, ...)
-  to keep each I2C read short.
+* Only the distance, target status and number of targets are read. The other outputs (ambient,
+  signal, sigma, ...) stay off to keep each I2C read short.
+* Zones that read 0–3 mm or 16383 mm with status 5 and a very strong signal see something touching the
+  sensor's field of view (dirty lens, protective film, housing, cable). The status filter cannot remove them,
+  because the sensor reports them as valid.
